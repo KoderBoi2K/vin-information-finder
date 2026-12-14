@@ -75,7 +75,11 @@ saveButton.addEventListener('click', async () => {
         if (!response.ok) {
             throw new Error(data.error);
         }
-
+Swal.fire({
+    icon: 'success',
+    title: 'Vehicle Saved!',
+    text: 'Your vehicle has been successfully saved.'
+});
         message.textContent = 'Vehicle saved successfully!';
         saveButton.hidden = true;
         loadSavedVehicles();
@@ -104,6 +108,41 @@ async function loadSavedVehicles() {
         data.forEach(vehicle => {
             displayVehicle(vehicle, savedVehicles);
         });
+        const counts = {};
+
+data.forEach(vehicle => {
+    const make = vehicle.make || 'Unknown';
+    counts[make] = (counts[make] || 0) + 1;
+});
+
+const canvas = document.getElementById('vehicle-chart');
+const existingChart = Chart.getChart(canvas);
+
+if (existingChart) {
+    existingChart.destroy();
+}
+
+new Chart(canvas, {
+    type: 'bar',
+    data: {
+        labels: Object.keys(counts),
+        datasets: [{
+            label: 'Saved Vehicles by Make',
+            data: Object.values(counts),
+            backgroundColor: '#2563eb'
+        }]
+    },
+    options: {
+        scales: {
+            y: {
+                beginAtZero: true,
+                ticks: {
+                    precision: 0
+                }
+            }
+        }
+    }
+});
     } catch (error) {
         savedVehicles.textContent = 'Unable to load saved vehicles.';
     }

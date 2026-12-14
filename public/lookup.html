@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VIN Information Finder</title>
+    <link rel="stylesheet" href="style.css">
+   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="script.js" defer></script>
+</head>
+<body>
+    <header>
+        <h1>VIN Information Finder</h1>
+        <nav>
+    <a href="index.html">Home</a>
+    <a href="lookup.html">Vehicle Lookup</a>
+    <a href="about.html">About</a>
+</nav>
+        <p>Search and discover information about your vehicle.</p>
+    </header>
+
+    <main>
+        <section>
+            <h2>Vehicle Lookup</h2>
+
+            <form id="vin-form">
+                <label for="vin">Enter your VIN:</label>
+                <input type="text" id="vin" maxlength="17"
+                    placeholder="Enter 17-character VIN" required>
+                <button type="submit">Search Vehicle</button>
+            </form>
+
+            <p id="message" role="status"></p>
+            <div id="vehicle-results"></div>
+            <button id="save-button" hidden>Save Vehicle</button>
+        </section>
+
+        <section>
+            <h2>Saved Vehicles</h2>
+            <div id="saved-vehicles"></div>
+            <h2>Saved Vehicle Statistics</h2>
+<canvas id="vehicle-chart"></canvas>
+        </section>
+    </main>
+
+    <footer>
+        <p>Vehicle data provided by the NHTSA API.</p>
+    </footer>
+</body>
+</html>
