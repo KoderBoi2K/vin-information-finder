@@ -1,82 +1,87 @@
 const express = require('express');
-const bodyParser = require('body-parser');
-const supabaseClient = require('@supabase/supabase-js');
-const { isValidStateAbbreviation } = require('usa-state-validator');
-const dotenv = require('dotenv');
+const { createClient } = require('@supabase/supabase-js');
+require('dotenv').config();
 
 const app = express();
 const port = 3000;
-dotenv.config();
 
-app.use(bodyParser.json());
+app.use(express.json());
 app.use(express.static(__dirname + '/public'));
 
-// Initialize Supabase Client
-const supabaseUrl = process.env.SUPABASE_URL;
-const supabaseKey = process.env.SUPABASE_KEY;
-const supabase = supabaseClient.createClient(supabaseUrl, supabaseKey);
+const supabase = createClient(
+    process.env.SUPABASE_URL,
+    process.env.SUPABASE_KEY
+);
 
-app.get('/', (req, res) => {
-  res.sendFile('public/Customers.html', { root: __dirname });
+app.get('/api/vin/:vin', async (req, res) => {
+    const vin = req.params.vin.toUpperCase();
+
+    if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(vin)) {
+        return res.status(400).json({ error: 'Invalid VIN' });
+    }
+
+    try {
+        const response = await fetch(
+            `https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVinValues/${vin}?format=json`
+        );
+
+        if (!response.ok) {
+            throw new Error('API request failed');
+        }
+
+        const data = await response.json();
+        const vehicle = data.Results[0];
+
+        res.json({
+            vin: vin,
+            make: vehicle.Make,
+            model: vehicle.Model,
+            year: Number(vehicle.ModelYear) || null,
+            body_type: vehicle.BodyClass,
+            manufacturer: vehicle.Manufacturer,
+            engine: vehicle.DisplacementL
+                ? `${vehicle.DisplacementL} L`
+                : 'Unknown'
+        });
+    } catch (error) {
+        res.status(500).json({ error: 'Unable to retrieve vehicle' });
+    }
 });
 
-app.get('/customers', async (req, res) => {
-  console.log('Attempting to get all Customers');
+app.get('/api/vehicles', async (req, res) => {
+    const { data, error } = await supabase
+        .from('vehicles')
+        .select('*')
+        .order('created_at', { ascending: false });
 
-  const { data, error } = await supabase.from('customer').select();
+    if (error) {
+        return res.status(500).json({ error: error.message });
+    }
 
-  if (error) {
-    console.log(`Error: ${JSON.stringify(error)}`);
-    res.statusCode = 500;
-    res.json({
-      message: 'An error occurred when attempting to retrieve your data',
-    });
-  } else {
-    console.log(`Recieved Data: ${JSON.stringify(data)}`);
     res.json(data);
-  }
 });
 
-app.post('/customer', async (req, res) => {
-  console.log('Attempting to add Customer');
-  console.log(`Request: ${JSON.stringify(req.body)}`);
+app.post('/api/vehicles', async (req, res) => {
+    const { vin, make, model, year, body_type, manufacturer, engine } = req.body;
 
-  const firstName = req.body.firstName;
-  const lastName = req.body.lastName;
-  const state = req.body.state;
+    if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(vin || '')) {
+        return res.status(400).json({ error: 'Invalid VIN' });
+    }
 
-  if (!isValidStateAbbreviation(state)) {
-    console.log(`State: ${state} is Invalid`);
-    res.statusCode = 400;
-    res.json({
-      message: `${state} is not a valid 2 Letter Abbreviation for a state`,
-    });
-    return;
-  }
+    const { data, error } = await supabase
+        .from('vehicles')
+        .insert({ vin, make, model, year, body_type, manufacturer, engine })
+        .select();
 
-  const { data, error } = await supabase
-    .from('customer')
-    .insert([
-      {
-        customer_first_name: firstName,
-        customer_last_name: lastName,
-        customer_state: state,
-      },
-    ])
-    .select();
+    if (error) {
+        return res.status(500).json({ error: error.message });
+    }
 
-  if (error) {
-    console.log(`Error: ${JSON.stringify(error)}`);
-    res.statusCode = 500;
-    res.json({
-      message: 'An error occurred when attempting to save your data',
-    });
-  } else {
-    console.log(`Saved Data: ${JSON.stringify(data)}`);
-    res.json(data);
-  }
+    res.status(201).json(data);
 });
 
 app.listen(port, () => {
-  console.log(`App is available on port: ${port}`);
+    console.log(`Server running at http://localhost:${port}`);
 });
+
+module.exports = app;
